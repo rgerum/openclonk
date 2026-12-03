@@ -21,8 +21,6 @@
 #include "lib/StdCompiler.h"
 #include "lib/StdAdaptors.h"
 
-#ifdef C4REAL_USE_FIXNUM
-
 // static table with sinus values from 0.00 degree to 90.00 degree inclusively
 long SineTable[9001] =
 {
@@ -9028,7 +9026,6 @@ long SineTable[9001] =
 	65535,
 	65536
 };
-#endif // C4REAL_USE_FIXNUM
 
 void CompileFunc(C4Real &rValue, StdCompiler *pComp)
 {

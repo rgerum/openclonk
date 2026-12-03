@@ -533,7 +533,12 @@ bool C4MCOverlay::CheckMask(int32_t iX, int32_t iY)
 				// itofix(Seed2) overflows for large seeds; maps have always used the
 				// wrapped value, so compute that explicitly (signed overflow is
 				// undefined behaviour and compilers may disagree on the result)
-				C4Real fSeed2; fSeed2.val = static_cast<int32_t>(static_cast<uint32_t>(Seed2) << FIXED_SHIFT);
+				const int32_t wrapped_seed = static_cast<int32_t>(static_cast<uint32_t>(Seed2) << FIXED_SHIFT);
+#ifdef C4REAL_USE_FIXNUM
+				C4Real fSeed2; fSeed2.val = wrapped_seed;
+#else
+				C4Real fSeed2 = static_cast<C4Real>(wrapped_seed) / FIXED_FPF;
+#endif
 				for (C4Real d=itofix(2); d<6; d+=C4REAL10(15))
 				{
 					dX += Sin(((dX / 7 + fSeed2 / ZoomX + dY) / j + d) * Rad2Grad) * j / 2;

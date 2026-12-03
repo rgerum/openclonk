@@ -32,8 +32,13 @@
 #ifndef INC_C4Real
 #define INC_C4Real
 
-// activate to switch to classic fixed-point math
+#include <cmath>
+#include <cstdint>
+
+// Fixed-point math, unless the build asks for floats (CMake option OC_FLOAT_REAL)
+#ifndef C4REAL_USE_FLOAT
 #define C4REAL_USE_FIXNUM 1
+#endif
 #define inline ALWAYS_INLINE
 
 // gcc 4.6 generates better code for FIXED_EMULATE_64BIT disablen for both
@@ -46,9 +51,8 @@
 //       any more. It is used to convert old-format fixed values
 //       to the new-format float ones.
 
-#ifdef C4REAL_USE_FIXNUM
-extern long SineTable[9001]; // external table of sine values
-#endif
+// sine values from 0.00 to 90.00 degrees in steps of 0.01, times 65536
+extern long SineTable[9001];
 
 // fixpoint shift (check 64 bit emulation before changing!)
 #define FIXED_SHIFT 16
@@ -272,37 +276,49 @@ inline C4Real C4REAL10(int x) { return itofix(x, 10); }
 
 // *** wrap C4Real to float
 
+// The simulation must give the same result on every platform, so only use
+// operations that IEEE 754 defines exactly: + - * / and floor. No sin, cos
+// etc. from the C library, and no x87 or fused multiply-add code.
 typedef float C4Real;
 
-// fixtoi: use asm fistp, round up
-inline int fixtoi(C4Real x)
-{
-	int e;
-#ifdef _MSC_VER
-	float y = x;
-	_asm
-	{
-		or y,1;
-		fld y;
-		fistp e;
-	}
-#else
-asm ("or $1, %0" : "+rom" (x));
-asm ("fistp%z0 %0" : "=om" (e) : "t" (x) : "st");
-#endif
-	return e;
-}
+// round to nearest, halves up (like C4Fixed::to_int)
+inline int fixtoi(C4Real x) { return static_cast<int>(std::floor(x + 0.5f)); }
+inline int fixtoi(const C4Real &x, int32_t prec) { return fixtoi(x * prec); }
 
 // conversion
-inline int fixtoi(const C4Real &x, int32_t prec) { return fixtoi(x*prec); }
 inline C4Real itofix(int x) { return static_cast<C4Real>(x); }
 inline C4Real itofix(int x, int prec) { return static_cast<C4Real>(x) / prec; }
 inline float fixtof(const C4Real &x) { return x; }
 inline C4Real ftofix(float x) { return x; }
 
-// additional functions
-inline C4Real Sin(C4Real x) { return float(sin(x * 3.141592f / 180)); }
-inline C4Real Cos(C4Real x) { return float(cos(x * 3.141592f / 180)); }
+// Sine and cosine of an angle in degrees from the same table as the
+// fixed-point version, with the angle in steps of 0.01 degree
+inline C4Real Sin(C4Real x)
+{
+	int32_t v = static_cast<int32_t>(x * 100); if (v < 0) v = 18000 - v; v %= 36000;
+	long r = 0;
+	switch (v / 9000)
+	{
+	case 0: r = +SineTable[v];       break;
+	case 1: r = +SineTable[18000-v]; break;
+	case 2: r = -SineTable[v-18000]; break;
+	case 3: r = -SineTable[36000-v]; break;
+	}
+	return static_cast<C4Real>(r) / FIXED_FPF;
+}
+inline C4Real Cos(C4Real x)
+{
+	int32_t v = static_cast<int32_t>(x * 100); if (v < 0) v = -v; v %= 36000;
+	long r = 0;
+	switch (v / 9000)
+	{
+	case 0: r = +SineTable[9000-v];  break;
+	case 1: r = -SineTable[v-9000];  break;
+	case 2: r = -SineTable[27000-v]; break;
+	case 3: r = +SineTable[v-27000]; break;
+	}
+	return static_cast<C4Real>(r) / FIXED_FPF;
+}
 inline C4Real C4REAL100(int x) { return float(x) / 100; }
 inline C4Real C4REAL256(int x) { return float(x) / 256; }
 inline C4Real C4REAL10(int x) { return float(x) / 10; }
