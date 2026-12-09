@@ -26,6 +26,10 @@ python -m http.server 8000 --bind 127.0.0.1 --directory out/wasm/web
 
 Deploy the shell, runtime, and manifest together under a versioned HTTPS release URL. Serve pack URLs as immutable, the manifest with revalidation, `.mjs` as JavaScript, and `.wasm` as `application/wasm`. WebGL 2 is required. The game and editor remain separate, and the browser launcher currently offers single-player.
 
+## GitHub Pages
+
+The `GitHub Pages` workflow publishes the Web client from the latest upstream nightly release at `https://rgerum.github.io/openclonk/`. It checks for a new nightly every six hours. To publish another repository's nightly, start the workflow by hand and enter that repository.
+
 ## Sync to tonky.cc
 
 Run the deployment command from the OpenClonk checkout. It builds the configured Web target and repacks the current scenario sources, then stages the files under `/var/www/tonky.cc/openclonk/releases/`. It checks the versioned HTTPS files and MIME types before atomically switching the public launcher. Nginx serves the static files through its existing site on port 443, so this sync requires no service restart. The launcher is available at `https://tonky.cc/openclonk/` after activation and accepts links such as `?scenario=Tutorial01`.

@@ -1,0 +1,47 @@
+name: GitHub Pages
+
+# Publishes the Web client of the latest nightly build on GitHub Pages. Nothing
+# is compiled here, so this also works from a fork that is behind upstream.
+# Needs Settings -> Pages -> Source: GitHub Actions.
+on:
+  schedule:
+    # Nightly builds often start hours late, so look for a new one regularly.
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Repository whose nightly release to publish
+        default: openclonk/openclonk
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    # Other forks would only get failing scheduled runs.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'rgerum/openclonk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download the nightly Web client
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.repository || 'openclonk/openclonk' }}
+        run: |
+          gh release download nightly --repo "$SOURCE" --pattern OpenClonk-nightly-web.zip
+          unzip -q OpenClonk-nightly-web.zip
+          test -f OpenClonk-web/index.html
+          head -n 2 OpenClonk-web/NIGHTLY.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: OpenClonk-web
+      - id: deployment
+        uses: actions/deploy-pages@v5
