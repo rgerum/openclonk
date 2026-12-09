@@ -1,7 +1,7 @@
 name: GitHub Pages
 
-# Publishes the Web client of the latest nightly build on GitHub Pages. Nothing
-# is compiled here, so this also works from a fork that is behind upstream.
+# Publishes the Web client of this repository's latest nightly build on GitHub
+# Pages. Nothing is compiled here; run the Nightly workflow first.
 # Needs Settings -> Pages -> Source: GitHub Actions.
 on:
   schedule:
@@ -10,8 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       repository:
-        description: Repository whose nightly release to publish
-        default: openclonk/openclonk
+        description: Repository whose nightly release to publish (default is this one)
 
 permissions:
   contents: read
@@ -34,7 +33,7 @@ jobs:
       - name: Download the nightly Web client
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE: ${{ inputs.repository || 'openclonk/openclonk' }}
+          SOURCE: ${{ inputs.repository || github.repository }}
         run: |
           gh release download nightly --repo "$SOURCE" --pattern OpenClonk-nightly-web.zip
           unzip -q OpenClonk-nightly-web.zip

@@ -28,7 +28,7 @@ Deploy the shell, runtime, and manifest together under a versioned HTTPS release
 
 ## GitHub Pages
 
-The `GitHub Pages` workflow publishes the Web client from the latest upstream nightly release at `https://rgerum.github.io/openclonk/`. It checks for a new nightly every six hours. To publish another repository's nightly, start the workflow by hand and enter that repository.
+The `GitHub Pages` workflow publishes the Web client from the latest nightly release of `rgerum/openclonk` at `https://rgerum.github.io/openclonk/`. It checks for a new nightly every six hours. To publish another repository's nightly, start the workflow by hand and enter that repository.
 
 ## Sync to tonky.cc
 
