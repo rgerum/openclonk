@@ -1,0 +1,67 @@
+name: Windows 8.2 color comparison
+on:
+  push:
+    branches: ['test/8.2-windows-color']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+    steps:
+      - uses: actions/checkout@v7
+        # The 8.1 planet attributes use text=auto. Native Windows line endings
+        # would change the contents of network resources such as Objects.ocd.
+        env:
+          GIT_CONFIG_COUNT: '2'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: lf
+      - name: Verify game data before packing
+        shell: bash
+        run: |
+          git ls-files --eol -- planet > "$RUNNER_TEMP/planet-eol.txt"
+          if grep -E '^i/lf[[:space:]]+w/(crlf|mixed)' "$RUNNER_TEMP/planet-eol.txt"; then
+            echo 'Checkout changed the line endings of game resources' >&2
+            exit 1
+          fi
+      - name: Cache vcpkg packages
+        uses: actions/cache@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-gui-${{ runner.os }}-${{ env.ImageVersion }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-gui-${{ runner.os }}-
+      - name: Build
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_MANIFEST_FEATURES="client;editor"
+          cmake --build build --config RelWithDebInfo --target openclonk openclonk-server c4group groups
+      - name: Package
+        run: |
+          $dist = "dist\OpenClonk"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item build\openclonk.exe, build\openclonk-server.exe, build\c4group.exe, build\*.dll, build\*.oc? $dist
+          # Qt plugins (platform, styles) for the editor
+          & "build\vcpkg_installed\x64-windows\tools\Qt6\bin\windeployqt.exe" --release --no-translations --no-compiler-runtime --dir $dist build\openclonk.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Without Qt 6, CMake quietly builds the game without the editor
+          if (-not (Test-Path "$dist\Qt6Widgets.dll")) { Write-Error "Qt6Widgets.dll missing (editor not built?)"; exit 1 }
+          if (-not (Test-Path "$dist\platforms\qwindows.dll")) { Write-Error "Qt Windows platform plugin missing"; exit 1 }
+          # Visual C++ runtime, so that players need not install it
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $crt = & $vswhere -latest -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll"
+          Copy-Item $crt $dist
+          Copy-Item planet\AUTHORS, planet\COPYING, licenses\LGPL.txt, Credits.txt, TRADEMARK $dist
+          Copy-Item thirdparty/tinyxml2/LICENSE.txt "$dist/TinyXML2.txt"
+          $sha = git rev-parse --short=9 HEAD
+          $date = git show -s --format=%cs HEAD
+          Set-Content "$dist\NIGHTLY.txt" "Nightly build of https://github.com/${{ github.repository }}`r`nCommit $sha from $date.`r`n`r`n'Clonk' is a registered trademark of Matthes Bender."
+          Compress-Archive -Path $dist -DestinationPath OpenClonk-8.2-windows-x64.zip
+          Get-ChildItem $dist | Select-Object Name, Length | Format-Table -AutoSize
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-8.2
+          path: OpenClonk-8.2-windows-x64.zip
+          retention-days: 7
